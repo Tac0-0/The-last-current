@@ -46,7 +46,7 @@ export class GameScene extends Phaser.Scene {
     this.details = this.add.graphics();
     this.range = this.add.graphics();
     this.padArt = this.add.graphics();
-    this.padLabels = PAD_POSITIONS.map((p, i) => {
+    PAD_POSITIONS.forEach((p, i) => {
       this.add
         .zone(p.x, p.y, 78, 78)
         .setInteractive({ useHandCursor: true })
@@ -57,13 +57,6 @@ export class GameScene extends Phaser.Scene {
         .on("pointerout", () => {
           this.view.hoverPad = null;
         });
-      return this.add
-        .text(p.x, p.y, String(i + 1).padStart(2, "0"), {
-          fontFamily: "Georgia, serif",
-          fontSize: "21px",
-          color: "#a5bfb2",
-        })
-        .setOrigin(0.5);
     });
     this.turtle = this.add
       .image(1170, 325, "turtle")
@@ -75,7 +68,8 @@ export class GameScene extends Phaser.Scene {
         fontSize: "20px",
         color: "#ced8be",
       })
-      .setOrigin(0.5);
+      .setOrigin(0.5)
+      .setResolution(2);
     this.effectGraphics = this.add.graphics().setDepth(5);
     this.endingGraphics = this.add.graphics().setDepth(10);
     this.game.canvas.setAttribute("aria-label", bg.canvasLabel);
@@ -93,11 +87,13 @@ export class GameScene extends Phaser.Scene {
   }
   update(_, delta) {
     const m = this.model;
+    // The menu is DOM-only; the hidden canvas costs nothing until the run starts.
+    if (m.phase === "menu") return;
     m.update(delta / 1000);
     const frozen =
       m.paused ||
       m.overlayOpen ||
-      ["book", "defeat", "message", "complete"].includes(m.phase);
+      ["book", "defeat", "complete"].includes(m.phase);
     const dt = frozen ? 0 : Math.min(delta / 1000, 0.1);
     this.visualTime += dt;
     this.drawCurrent();
@@ -154,7 +150,6 @@ export class GameScene extends Phaser.Scene {
       g.strokeCircle(p.x, p.y, 31);
       g.lineStyle(1, 0x91baa6, 0.13);
       g.strokeCircle(p.x, p.y, 37);
-      this.padLabels[i].setVisible(!tower);
       if (tower) {
         if (tower.level) {
           g.fillStyle(0xdac98b, 1);
@@ -165,6 +160,11 @@ export class GameScene extends Phaser.Scene {
           g.lineBetween(p.x - 21, p.y - 20, p.x + 21, p.y + 20);
           g.lineBetween(p.x + 21, p.y - 20, p.x - 21, p.y + 20);
         }
+      } else {
+        // A quiet marker instead of a number: this spot is free to build on.
+        g.lineStyle(1.5, 0x93b8a9, 0.4);
+        g.lineBetween(p.x - 6, p.y, p.x + 6, p.y);
+        g.lineBetween(p.x, p.y - 6, p.x, p.y + 6);
       }
       if ((selected || this.view.hoverPad === i) && m.canBuild) {
         const type = tower?.type ?? this.view.selectedType;
@@ -256,6 +256,7 @@ export class GameScene extends Phaser.Scene {
               color: "#e1deaf",
             })
             .setOrigin(0.5)
+            .setResolution(2)
             .setDepth(6);
         effect.text.setAlpha(alpha).setY(effect.y - 12 - effect.age * 25);
       } else if (effect.type === "leak") {
@@ -272,51 +273,42 @@ export class GameScene extends Phaser.Scene {
   drawEnding() {
     const m = this.model,
       g = this.endingGraphics.clear();
-    const lost =
-      ["message", "complete"].includes(m.phase) ||
-      (m.phase === "book" && m.wave === 2) ||
-      (m.phase === "ending" && m.endingTime >= 14);
-    this.turtle.setVisible(!lost);
-    this.turtleLabel.setVisible(!lost);
+    const gone =
+      m.phase === "complete" || (m.phase === "book" && m.wave === 2);
     if (m.phase !== "ending") {
-      if (lost) {
+      this.turtle.setVisible(!gone).setAlpha(1);
+      this.turtleLabel.setVisible(!gone).setAlpha(1);
+      if (gone) {
         g.fillStyle(0x020d13, 1);
         g.fillRect(0, 0, 1280, 720);
       }
       return;
     }
     const t = m.endingTime;
-    g.fillStyle(0x041720, Math.min(0.68, Math.max(0, (t - 3) / 12)));
+    // Shelly fades out as the water darkens.
+    const shelly = 1 - Math.min(1, Math.max(0, (t - 2) / 2));
+    this.turtle.setVisible(shelly > 0.01).setAlpha(shelly);
+    this.turtleLabel.setVisible(shelly > 0.01).setAlpha(shelly);
+    g.fillStyle(0x041720, Math.min(0.72, Math.max(0, (t - 0.6) / 4) * 0.72));
     g.fillRect(0, 0, 1280, 720);
-    if (t >= 6) {
-      const front = Math.min(1400, (t - 6) * 160);
-      g.fillStyle(0x183839, 0.98);
-      g.fillRect(0, 168, front - 20, 390);
-      for (let i = 0; i < 180; i++) {
-        const x = front - ((i * 137) % 1420),
-          y = 180 + ((i * 71) % 365);
-        if (x < -40) continue;
-        g.fillStyle([0x3e5751, 0x637467, 0x879080, 0x415e62][i % 4], 1);
-        g.fillRoundedRect(x, y, 16 + (i % 22), 10 + (i % 15), 3);
-        if (i % 4 === 0) {
-          g.lineStyle(1, 0xb9b397, 0.3);
-          g.lineBetween(x, y, x + 24, y + 18);
-        }
-      }
-      if (t < 13) {
-        for (const tower of m.towers) {
-          g.lineStyle(1, 0xd7cda2, 0.25);
-          g.lineBetween(
-            tower.x,
-            tower.y,
-            Math.max(0, front - 25),
-            tower.y + Math.sin(t * 5) * 25,
-          );
-        }
+    if (t >= 4) {
+      // The stopped wave is gone, but the current keeps carrying loose debris.
+      const fade = Math.min(1, (t - 4) / 6);
+      const drift = (t - 4) * 30;
+      for (let i = 0; i < 30; i++) {
+        const d = (i * 47 + drift) % m.path.length;
+        const p = m.path.at(d);
+        const offset = ((i % 3) - 1) * 26;
+        const x = p.x - Math.sin(p.angle) * offset;
+        const y = p.y + Math.cos(p.angle) * offset;
+        const leaving = Math.min(1, (m.path.length - d) / 70);
+        const color = [0x3e5751, 0x637467, 0x879080, 0x415e62][i % 4];
+        g.fillStyle(color, 0.5 * fade * leaving);
+        g.fillRoundedRect(x - 9, y - 5, 13 + (i % 14), 8 + (i % 6), 3);
       }
     }
-    if (t >= 14) {
-      g.fillStyle(0x020d13, Math.min(1, (t - 14) / 3));
+    if (t >= 16) {
+      g.fillStyle(0x020d13, Math.min(1, (t - 16) / 4));
       g.fillRect(0, 0, 1280, 720);
     }
   }

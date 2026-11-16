@@ -39,7 +39,7 @@ export class RunState {
     this.emit("reset");
   }
   emit(type, detail = {}) {
-    this.onEvent({ type, ...detail });
+    this.onEvent(type === "phase" ? { type, phase: this.phase, ...detail } : { type, ...detail });
   }
   get canBuild() {
     return (
@@ -144,9 +144,6 @@ export class RunState {
         this.wave++;
         this.phase = "prep";
       }
-    } else if (this.phase === "message") {
-      this.unlock(3);
-      this.phase = "book";
     } else return false;
     this.emit("phase");
     return true;
@@ -155,7 +152,8 @@ export class RunState {
     if (this.phase !== "ending") return;
     this.health = 0;
     this.endingTime = BALANCE.endingDuration;
-    this.phase = "message";
+    this.unlock(3);
+    this.phase = "book";
     this.emit("phase");
   }
   spawn(type, distance = 0) {
@@ -212,7 +210,8 @@ export class RunState {
         this.endingTime += BALANCE.step;
         if (this.endingTime >= 14) this.health = 0;
         if (this.endingTime >= BALANCE.endingDuration) {
-          this.phase = "message";
+          this.unlock(3);
+          this.phase = "book";
           this.emit("phase");
         }
       } else if (this.phase === "playing") this.tick(BALANCE.step);

@@ -13,9 +13,9 @@ export function createGame(model, view) {
     banner: false,
     scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
     render: { antialias: true, roundPixels: false },
-    // The model owns delta clamping. A timer loop also tolerates streamed displays
-    // that throttle requestAnimationFrame even while the document is visible.
-    fps: { target: 60, smoothStep: false, forceSetTimeOut: true },
+    // The model owns delta clamping. requestAnimationFrame keeps the drawing
+    // in step with the display instead of a drifting timer loop.
+    fps: { target: 60, smoothStep: false },
     audio: { noAudio: true },
   });
   return { game, scene };

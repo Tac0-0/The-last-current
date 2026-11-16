@@ -8,8 +8,8 @@ for (const fps of [30, 60]) {
     if (event.type === "disable") abilities.disable++;
   });
   m.reset();
-  m.build("skimmer", 1);
-  m.build("skimmer", 4);
+  m.build("skimmer", 2);
+  m.build("skimmer", 3);
   for (let wave = 0; wave < 3; wave++) {
     assert.equal(m.wave, wave);
     m.startWave();
@@ -22,19 +22,25 @@ for (const fps of [30, 60]) {
       assert.equal(m.phase, "book");
       assert.ok(m.progress.unlockedChapters.includes(wave + 1));
       m.continueStory();
+      if (wave === 1) {
+        // Reinvest the wave earnings into the final, heavier wave.
+        m.build("skimmer", 4);
+        m.build("skimmer", 5);
+        m.upgrade(2);
+        m.upgrade(3);
+        m.upgrade(4);
+      }
     } else assert.equal(m.phase, "ending");
   }
   assert.ok(abilities.disable > 0);
   assert.equal(abilities.surge, true);
   assert.deepEqual(m.progress.unlockedChapters, [1, 2]);
   for (let i = 0; i < 26 * fps; i++) m.update(1 / fps);
-  assert.equal(m.phase, "message");
-  assert.equal(m.health, 0);
-  m.continueStory();
   assert.equal(m.phase, "book");
+  assert.equal(m.health, 0);
+  assert.deepEqual(m.progress.unlockedChapters, [1, 2, 3]);
   m.continueStory();
   assert.equal(m.phase, "complete");
-  assert.deepEqual(m.progress.unlockedChapters, [1, 2, 3]);
   console.log(
     JSON.stringify({
       fps,

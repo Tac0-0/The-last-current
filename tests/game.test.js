@@ -250,7 +250,7 @@ test("long tab inactivity is clamped rather than teleporting enemies to the endp
   assert.equal(m.health, 10);
 });
 
-test("ending always removes Shelly, blocks purchases and unlocks chapter III only after the message", () => {
+test("ending always removes Shelly, blocks purchases and unlocks chapter III when the cutscene ends", () => {
   for (const health of [1, 10]) {
     const m = run();
     m.wave = 2;
@@ -262,11 +262,8 @@ test("ending always removes Shelly, blocks purchases and unlocks chapter III onl
     assert.equal(m.phase, "ending");
     assert.equal(m.build("barrier", 0), false);
     advance(m, 25.1);
-    assert.equal(m.phase, "message");
-    assert.equal(m.health, 0);
-    assert.deepEqual(m.progress.unlockedChapters, []);
-    m.continueStory();
     assert.equal(m.phase, "book");
+    assert.equal(m.health, 0);
     assert.deepEqual(m.progress.unlockedChapters, [3]);
     m.continueStory();
     assert.equal(m.phase, "complete");
@@ -275,13 +272,13 @@ test("ending always removes Shelly, blocks purchases and unlocks chapter III onl
   }
 });
 
-test("skip ending goes to the final message, never past it or straight to the book", () => {
+test("skip ending goes straight to chapter III and unlocks it", () => {
   const m = run();
   m.phase = "ending";
   m.skipEnding();
-  assert.equal(m.phase, "message");
+  assert.equal(m.phase, "book");
   assert.equal(m.health, 0);
-  assert.deepEqual(m.progress.unlockedChapters, []);
+  assert.deepEqual(m.progress.unlockedChapters, [3]);
 });
 
 test("storage is versioned, sanitized and safe when browser persistence is denied", () => {
